@@ -5,6 +5,7 @@ import GoalsCard from '../components/GoalsCard'
 import MyProfileCard from '../components/MyProfileCard'
 import ProfileCard from '../components/ProfileCard'
 import ShealthImport from '../components/ShealthImport'
+import TredictImport from '../components/TredictImport'
 import UpcomingRacesCard from '../components/UpcomingRacesCard'
 
 export default function Settings() {
@@ -12,6 +13,7 @@ export default function Settings() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">설정</h1>
       <MyProfileCard />
+      <TredictImport />
       <ImportLog />
       <GarminImport />
       <ShealthImport />

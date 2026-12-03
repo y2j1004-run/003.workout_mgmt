@@ -77,7 +77,7 @@ export function mergeGarmin(
     changed.add(date)
     // the same file imported again: refresh the watch data
     const fresh = list.filter((g) => {
-      const same = day.activities.find((a) => a.garmin?.startTime === g.startTime)
+      const same = day.activities.find((a) => !!a.garmin && sameStart(a.garmin.startTime, g.startTime))
       if (!same) return true
       // also corrects a reading stored earlier with a wrong unit
       same.garmin = toData(g)
@@ -122,6 +122,20 @@ export function mergeGarmin(
 
   const out = [...byDate.values()].filter((d) => changed.has(d.date)).sort((a, b) => a.date.localeCompare(b.date))
   return { days: out, stats }
+}
+
+/** Seconds since epoch (as if UTC) from "2026-11-30 06:14:20", "2026/11/30 6:14", "2026-11-30T06:14:20". */
+function startSec(t: string): number | undefined {
+  const m = t.match(/(\d{4})\D(\d{1,2})\D(\d{1,2})\D+(\d{1,2}):(\d{2})(?::(\d{2}))?/)
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0)) / 1000 : undefined
+}
+
+/** The same watch activity, even when two exports (Garmin CSV, Tredict) write its start time a little differently. */
+export function sameStart(a: string, b: string): boolean {
+  if (a === b) return true
+  const x = startSec(a)
+  const y = startSec(b)
+  return x != null && y != null && Math.abs(x - y) <= 90
 }
 
 // Garmin names activities "<city> <activity>" ("용인시 러닝", "Yongin Running") unless renamed.
