@@ -11,7 +11,7 @@ import { intensityOf, zoneBounds, zoneOf, type MaxHr } from './fitness'
 import { weekStart } from './home'
 import { planNextWeek } from './plan'
 import { addDays, fmtTime, isRace, personalBests, races, round1, runsOf, RACE_DISTANCES, type DatedActivity } from './stats'
-import { fmtPace, predictSec, referenceRace, trainingPaces, vdotOf, type TrainingPaces } from './vdot'
+import { fitnessOf, fmtPace, predictSec, vdotOf, type Fitness, type TrainingPaces } from './vdot'
 import { durationOf } from './workouts'
 
 export type CoachCommand = 'daily' | 'weekly' | 'monthly' | 'status' | 'race' | 'tt' | 'tomorrow'
@@ -65,22 +65,7 @@ function allRuns(days: DayEntry[], today: string): Run[] {
 
 const inRange = (rs: Run[], from: string, to: string) => rs.filter((r) => r.date >= from && r.date <= to)
 
-export interface Fitness {
-  vdot: number
-  paces: TrainingPaces
-  /** where the number comes from, for the user */
-  basis: string
-}
-
-/** VDOT from the best race of the last 6–12 months, else a conservative guess from training runs. */
-export function fitnessOf(days: DayEntry[], today: string): Fitness | undefined {
-  const ref = referenceRace(days, today)
-  if (ref) return { vdot: ref.vdot, paces: trainingPaces(ref.vdot), basis: `${md(ref.date)} ${ref.name} ${km1(ref.km)} ${fmtTime(ref.sec)} 기준` }
-  const recent = inRange(allRuns(days, today), addDays(today, -90), today).filter((r) => r.distanceKm >= 5 && r.sec)
-  if (!recent.length) return undefined
-  const best = recent.map((r) => ({ r, v: vdotOf(r.distanceKm, r.sec!) })).sort((a, b) => b.v - a.v)[0]
-  return { vdot: best.v, paces: trainingPaces(best.v), basis: `대회 기록이 없어 ${md(best.r.date)} 훈련(${km1(best.r.distanceKm)})으로 추정 — 실제보다 낮을 수 있어요` }
-}
+export { fitnessOf, type Fitness }
 
 /** Daniels zone a steady pace falls in. */
 export function paceZone(pace: number, p: TrainingPaces): string {

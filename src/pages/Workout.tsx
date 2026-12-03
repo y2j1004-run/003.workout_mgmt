@@ -187,7 +187,7 @@ function RecentRuns({ days, shoes }: { days: StoredDay[]; shoes: string[] }) {
   const [editingRun, setEditingRun] = useState<string>()
   const [limit, setLimit] = useState(15)
   const profile = useLiveQuery(getProfile)
-  const maxHr = maxHeartRate(runsOf(days), ageOn(profile?.birthYear, today()), profile?.maxHr)
+  const maxHr = maxHeartRate(runsOf(days), ageOn(profile?.birthYear, today()), profile?.maxHr, profile?.lthr)
   const runs = days
     .flatMap((d) => d.activities.map((a, i) => ({ ...a, date: d.date, index: i })))
     .filter((a) => a.kind === 'run' && !a.deleted && (!onlyMissing || !a.shoe))

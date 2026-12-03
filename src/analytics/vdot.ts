@@ -1,9 +1,10 @@
 // Jack Daniels' VDOT: a fitness number from a race result, used to predict other race times and
 // to set training paces (Daniels' Running Formula; oxygen cost and time-to-exhaustion curves).
 
-import { races } from './stats'
+import { races, runsOf } from './stats'
 import type { DayEntry } from '../import/parseLog'
-import { addDays } from './stats'
+import { addDays, fmtTime } from './stats'
+import { durationOf } from './workouts'
 
 /** ml/kg/min needed to run at v metres per minute */
 const oxygenCost = (v: number) => -4.6 + 0.182258 * v + 0.000104 * v * v
@@ -41,6 +42,8 @@ export interface TrainingPaces {
   marathon: number
   threshold: number
   interval: number
+  /** repetition (R) pace, for short fast repeats */
+  repetition: number
 }
 
 export function trainingPaces(vdot: number): TrainingPaces {
@@ -49,6 +52,8 @@ export function trainingPaces(vdot: number): TrainingPaces {
     marathon: Math.round(predictSec(vdot, 42.195) / 42.195),
     threshold: Math.round(paceAt(vdot, 0.88)),
     interval: Math.round(paceAt(vdot, 0.975)),
+    // Daniels' R pace runs about 6 s per 400 m faster than I pace
+    repetition: Math.round(paceAt(vdot, 0.975)) - 15,
   }
 }
 
@@ -76,3 +81,34 @@ export function referenceRace(days: DayEntry[], today: string): ReferenceRace | 
 }
 
 export const fmtPace = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+
+export interface Fitness {
+  vdot: number
+  paces: TrainingPaces
+  /** where the number comes from, for the user */
+  basis: string
+  /** true when guessed from training runs rather than taken from a race */
+  estimated?: boolean
+}
+
+const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`
+const km1 = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString('ko-KR')}km`
+
+/** VDOT from the best race of the last 6–12 months, else a conservative guess from training runs. */
+export function fitnessOf(days: DayEntry[], today: string): Fitness | undefined {
+  const ref = referenceRace(days, today)
+  if (ref) return { vdot: ref.vdot, paces: trainingPaces(ref.vdot), basis: `${md(ref.date)} ${ref.name} ${km1(ref.km)} ${fmtTime(ref.sec)} 기준` }
+  const from = addDays(today, -90)
+  const recent = runsOf(days).flatMap((r) => {
+    const sec = durationOf(r)
+    return r.date >= from && r.date <= today && r.distanceKm >= 5 && sec ? [{ r, v: vdotOf(r.distanceKm, sec) }] : []
+  })
+  if (!recent.length) return undefined
+  const best = recent.sort((a, b) => b.v - a.v)[0]
+  return {
+    vdot: best.v,
+    paces: trainingPaces(best.v),
+    basis: `대회 기록이 없어 ${md(best.r.date)} 훈련(${km1(best.r.distanceKm)})으로 추정 — 실제보다 낮을 수 있어요`,
+    estimated: true,
+  }
+}

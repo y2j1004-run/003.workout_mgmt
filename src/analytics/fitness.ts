@@ -65,10 +65,18 @@ export interface MaxHr {
   bpm: number
   /** how it was found, for the user */
   basis: string
+  /** lactate threshold heart rate the user set; training zones follow it when present */
+  lthr?: number
 }
 
 /** The max HR the user set (as in Garmin), else the Tanaka estimate or the watch's highest recorded max HR. */
-export function maxHeartRate(runs: DatedActivity[], age?: number, setBpm?: number): MaxHr | undefined {
+export function maxHeartRate(runs: DatedActivity[], age?: number, setBpm?: number, lthr?: number): MaxHr | undefined {
+  const found = maxFrom(runs, age, setBpm)
+  if (found && lthr) found.lthr = lthr
+  return found ?? (lthr ? { bpm: Math.round(lthr / 0.9), basis: '젖산역치 심박으로 추정', lthr } : undefined)
+}
+
+function maxFrom(runs: DatedActivity[], age?: number, setBpm?: number): MaxHr | undefined {
   if (setBpm) return { bpm: setBpm, basis: '내 정보에 넣은 값' }
   const seen = Math.max(0, ...runs.map((r) => r.garmin?.maxHr ?? 0).filter((v) => v <= 220))
   const est = age != null ? Math.round(208 - 0.7 * age) : 0
@@ -88,8 +96,39 @@ export function zoneOf(run: DatedActivity, max: MaxHr | undefined): number | und
   return Math.max(1, zoneBounds(max).filter((b) => hr >= b).length)
 }
 
-/** Zones 1–3 are easy, zone 4 tempo, zone 5 hard. */
+/** Friel zones from the lactate threshold heart rate (lower bounds, bpm). */
+export interface LthrZones {
+  z2: number
+  z3: number
+  z4: number
+  z5a: number
+  z5b: number
+  z5c: number
+}
+
+export function lthrZones(lthr: number): LthrZones {
+  const at = (p: number) => Math.ceil(lthr * p - 1e-9)
+  return { z2: at(0.85), z3: at(0.89), z4: at(0.95), z5a: lthr, z5b: at(1.025), z5c: at(1.065) }
+}
+
+/** Heart rate ranges for each kind of training, as text: from LTHR when set, else % of max. */
+export function trainingHr(max: MaxHr | undefined): { easy: string; marathon: string; threshold: string; interval: string } | undefined {
+  if (!max) return undefined
+  if (max.lthr) {
+    const z = lthrZones(max.lthr)
+    return { easy: `심박 ${z.z3 - 1} 이하`, marathon: `심박 ${z.z3}~${z.z4 - 1}`, threshold: `심박 ${z.z4}~${z.z5b - 1}`, interval: `심박 ${z.z5b}~${z.z5c - 1}` }
+  }
+  const b = zoneBounds(max)
+  return { easy: `심박 ${b[3] - 1} 이하`, marathon: `심박 ${b[3]}~${b[3] + Math.round((b[4] - b[3]) / 2)}`, threshold: `심박 ${b[3] + Math.round((b[4] - b[3]) / 2)}~${b[4] - 1}`, interval: `심박 ${b[4]} 이상` }
+}
+
+/** Zones 1–3 are easy, zone 4 tempo, zone 5 hard (with LTHR: below Z3 easy, Z3–Z4 tempo, from LTHR hard). */
 export function intensityOf(run: DatedActivity, max: MaxHr | undefined): Intensity | undefined {
+  if (max?.lthr && run.garmin?.avgHr) {
+    const z = lthrZones(max.lthr)
+    const hr = run.garmin.avgHr
+    return hr < z.z3 ? 'easy' : hr < z.z5a ? 'tempo' : 'hard'
+  }
   const z = zoneOf(run, max)
   return z == null ? undefined : z <= 3 ? 'easy' : z === 4 ? 'tempo' : 'hard'
 }
