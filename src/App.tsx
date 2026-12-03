@@ -11,12 +11,14 @@ import Workout from './pages/Workout'
 import InBody from './pages/InBody'
 import Stats from './pages/Stats'
 import Settings from './pages/Settings'
+import Coach from './pages/Coach'
 
 const pages: Record<Tab, () => React.ReactNode> = {
   home: Home,
   workout: Workout,
   inbody: InBody,
   stats: Stats,
+  coach: Coach,
   settings: Settings,
 }
 

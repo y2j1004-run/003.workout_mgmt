@@ -1,16 +1,17 @@
-export type Tab = 'home' | 'workout' | 'inbody' | 'stats' | 'settings'
+export type Tab = 'home' | 'workout' | 'inbody' | 'stats' | 'coach' | 'settings'
 
 const tabs: { id: Tab; icon: string; label: string }[] = [
   { id: 'home', icon: '🏠', label: '홈' },
   { id: 'workout', icon: '💪', label: '운동' },
   { id: 'inbody', icon: '⚖️', label: '인바디' },
   { id: 'stats', icon: '📊', label: '통계' },
+  { id: 'coach', icon: '🏃', label: '코치' },
   { id: 'settings', icon: '⚙️', label: '설정' },
 ]
 
 export default function TabBar({ current, onChange, badge }: { current: Tab; onChange: (tab: Tab) => void; badge?: Tab }) {
   return (
-    <nav className="grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
+    <nav className="grid grid-cols-6 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
       {tabs.map((t) => (
         <button
           key={t.id}
