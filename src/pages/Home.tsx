@@ -80,7 +80,7 @@ export default function Home() {
     inbody,
     today: now,
     weeklyKmGoal: goals.weeklyKm,
-    maxHr: maxHeartRate(runsOf(days), ageOn(profile.birthYear, now), profile.maxHr),
+    maxHr: maxHeartRate(runsOf(days), ageOn(profile.birthYear, now), profile.maxHr, profile.lthr),
     races: upcoming,
     sleep,
   }

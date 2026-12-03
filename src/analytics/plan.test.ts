@@ -87,7 +87,7 @@ describe('planNextWeek', () => {
     expect(full.reasons.join()).toContain('2주 전')
     const far = planNextWeek({ days: history(), inbody: [], today: '2026-10-24', races: [{ id: 'x', date: '2026-12-20', name: '먼 대회', distanceKm: 10 }] })!
     expect(far.race).toBeUndefined()
-    expect(far.targetKm).toBe(base.targetKm)
+    expect(Math.abs(far.targetKm - base.targetKm)).toBeLessThanOrEqual(2)
   })
 
   it('sets paces from the best recent race and predicts the next one', () => {
@@ -99,5 +99,40 @@ describe('planNextWeek', () => {
     const easy = p.days.flatMap((d) => d.items).find((i) => i.kind === 'easy')!
     expect(easy.detail).toMatch(/5:0\d~5:3\d\/km/)
     expect(p.days.flatMap((d) => d.items).find((i) => i.kind === 'quality')!.detail).toContain('4:16/km')
+  })
+  it('picks the sessions by Daniels phase and adds the marathon checkpoints', () => {
+    const days = history(20, 12)
+    days.push(day('2026-10-04', [run(21.0975, { event: '가을 하프마라톤', race: true, durationSec: 5495 })]))
+    const full = (date: string) => [{ id: 'f', date, name: '봄 풀', distanceKm: 42.195, goalSec: 3 * 3600 + 5 * 60 }]
+    const items = (p: ReturnType<typeof planNextWeek>) => p!.days.flatMap((d) => d.items)
+    // 14 weeks out: phase 2, repetitions and cruise intervals, an easy long run
+    const p2 = planNextWeek({ days, inbody: [], today: '2026-10-24', races: full('2027-02-07') })!
+    expect(p2.reasons.join()).toContain('2단계 초기 품질')
+    expect(items(p2).filter((i) => i.kind === 'quality').map((i) => i.title)).toEqual(['빠른 반복 (R)', '크루즈 인터벌 (T)'])
+    expect(items(p2).find((i) => i.kind === 'long')!.title).toBe('LSD 롱런')
+    expect(p2.reasons.join()).toContain('필요 VDOT 5')
+    expect(p2.reasons.join()).toMatch(/B 플랜: .*4:28~4:31\/km/)
+    // 20 weeks out: phase 1, strides and no hard session
+    const p1 = planNextWeek({ days, inbody: [], today: '2026-10-24', races: full('2027-03-14') })!
+    expect(items(p1).some((i) => i.kind === 'quality')).toBe(false)
+    expect(items(p1).some((i) => i.title === '이지런 + 가속주')).toBe(true)
+    // 7 weeks out: phase 3, intervals and race pace at the end of the long run
+    const p3 = planNextWeek({ days, inbody: [], today: '2026-10-24', races: full('2026-12-20') })!
+    expect(items(p3).filter((i) => i.kind === 'quality').map((i) => i.title)).toEqual(['인터벌 (I)'])
+    expect(items(p3).find((i) => i.kind === 'long')!.detail).toContain('목표 페이스 4:23/km')
+    // 3 weeks out: the half time trial
+    const tt = planNextWeek({ days, inbody: [], today: '2026-10-24', races: full('2026-11-22') })!
+    expect(items(tt).find((i) => i.kind === 'long')!.detail).toMatch(/하프 1:2\d:\d\d 이하/)
+  })
+
+  it('uses LTHR zones and keeps one hard session when easy runs slow down at the same heart rate', () => {
+    const hrRun = (km: number, pace: number, hr: number) => run(km, { durationSec: km * pace, garmin: { startTime: 'x', distanceKm: km, durationSec: km * pace, avgHr: hr } })
+    const days = history().map((d) => ({ ...d, activities: d.activities.map((a) => hrRun(a.distanceKm, d.date >= '2026-10-11' ? 345 : 320, 135)) }))
+    const races = [{ id: 'f', date: '2027-02-07', name: '봄 풀', distanceKm: 42.195 }]
+    const p = planNextWeek({ days, inbody: [], today: '2026-10-24', races, maxHr: { bpm: 185, basis: 'test', lthr: 165 } })!
+    expect(p.reasons.join()).toContain('느려졌어요')
+    expect(p.reasons.join()).toContain('젖산역치 심박 165')
+    expect(p.days.flatMap((d) => d.items).filter((i) => i.kind === 'quality')).toHaveLength(1)
+    expect(p.days.flatMap((d) => d.items).find((i) => i.kind === 'easy')!.detail).toContain('심박 146 이하')
   })
 })

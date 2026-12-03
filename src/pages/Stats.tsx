@@ -50,7 +50,7 @@ export default function Stats() {
   const crews = crewCounts(days)
   const lastBf = bodyFat.at(-1)
   const age = ageOn(profile.birthYear, today())
-  const maxHr = maxHeartRate(runsOf(days), age, profile.maxHr)
+  const maxHr = maxHeartRate(runsOf(days), age, profile.maxHr, profile.lthr)
   const bfChange = lastBf && bodyFat.length > 1 ? lastBf.value - bodyFat[0].value : undefined
 
   const sections: Record<StatsSectionId, ReactNode> = {

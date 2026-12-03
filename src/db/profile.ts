@@ -14,6 +14,8 @@ export interface Profile {
   birthYear?: number
   /** max heart rate as set in Garmin's heart rate zones */
   maxHr?: number
+  /** lactate threshold heart rate; when set, training zones follow it (Friel) */
+  lthr?: number
 }
 
 export interface Vo2Entry {

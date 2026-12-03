@@ -44,7 +44,7 @@ export default function Coach() {
     sleep,
     races,
     weeklyKmGoal: goals.weeklyKm,
-    maxHr: maxHeartRate(runsOf(days), ageOn(profile.birthYear, now), profile.maxHr),
+    maxHr: maxHeartRate(runsOf(days), ageOn(profile.birthYear, now), profile.maxHr, profile.lthr),
   }
 
   const ask = (cmd: CoachCommand, said?: string) => {
