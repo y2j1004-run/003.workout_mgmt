@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BACKUP_REMIND_DAYS, daysSince } from './components/BackupRestore'
 import { lastBackupAt } from './db/backup'
 import { db } from './db/db'
+import { syncTredict } from './sync/tredictSync'
 import TabBar, { type Tab } from './components/TabBar'
 import UpdateBanner from './components/UpdateBanner'
 import Home from './pages/Home'
@@ -23,6 +24,15 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home')
   const Page = pages[tab]
   // a dot on 설정 while there is data that hasn't been backed up for a week
+  // pull new Garmin data from the private sync repository when the app is opened or comes back to the front
+  useEffect(() => {
+    const sync = () => {
+      if (document.visibilityState === 'visible') syncTredict().catch(() => {})
+    }
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
+  }, [])
   const backupDue = useLiveQuery(async () => {
     if (!(await db.days.count())) return false
     const age = daysSince(await lastBackupAt())
