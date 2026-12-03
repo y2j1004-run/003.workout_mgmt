@@ -53,6 +53,32 @@ export async function saveShealth(files: ShealthFile[]): Promise<{ sleep: number
   return { sleep: sleep.length, nutrition: nutrition.length, steps: steps.length }
 }
 
+/**
+ * Saves nights that only have a total (from Tredict). A night already stored with sleep stages
+ * (from Samsung Health) is kept, since it says more.
+ */
+export async function saveSleepTotals(nights: SleepNight[]): Promise<{ added: number; updated: number; kept: number }> {
+  return db.transaction('rw', db.sleep, async () => {
+    const existing = await db.sleep.bulkGet(nights.map((n) => n.date))
+    const put: SleepNight[] = []
+    let added = 0
+    let updated = 0
+    let kept = 0
+    nights.forEach((n, i) => {
+      const old = existing[i]
+      if (old && old.light + old.deep + old.rem > 0) {
+        kept++
+        return
+      }
+      if (old) updated++
+      else added++
+      put.push(n)
+    })
+    await db.sleep.bulkPut(put)
+    return { added, updated, kept }
+  })
+}
+
 /** Saves InBody measurements, combining with what is stored for the same date. */
 export async function saveInBody(records: InBodyRecord[]): Promise<{ added: number; updated: number }> {
   return db.transaction('rw', db.inbody, async () => {

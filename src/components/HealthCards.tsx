@@ -15,6 +15,8 @@ export function SleepCard({ nights, today, compact }: { nights: SleepNight[]; to
   const month = avgSleep(nights, today, 30, 1)
   const pct = (m: number) => Math.round((m / Math.max(1, last.minutes)) * 100)
   const stale = last.date < addDays(today, -2)
+  // nights from Tredict have only a total, no stages
+  const staged = last.light + last.deep + last.rem > 0
   const recent = Array.from({ length: 30 }, (_, i) => addDays(today, i - 29)).map((d) => ({ label: d, value: Math.round(((nights.find((n) => n.date === d)?.minutes ?? 0) / 60) * 10) / 10 }))
 
   return (
@@ -22,35 +24,41 @@ export function SleepCard({ nights, today, compact }: { nights: SleepNight[]; to
       <div className="flex items-end justify-between gap-2">
         <div>
           <div className={`text-2xl font-bold tabular-nums ${last.minutes < 360 ? 'text-amber-700' : ''}`}>{fmtHours(last.minutes)}</div>
-          <div className="text-xs text-slate-500 tabular-nums">
-            {last.start.slice(11)} → {last.end.slice(11)}
-            {last.awake ? ` · 깸 ${last.awake}분` : ''}
-          </div>
+          {last.start && (
+            <div className="text-xs text-slate-500 tabular-nums">
+              {last.start.slice(11)} → {last.end.slice(11)}
+              {last.awake ? ` · 깸 ${last.awake}분` : ''}
+            </div>
+          )}
         </div>
         <div className="text-right text-xs text-slate-600 tabular-nums">
           {week != null && <div>7일 평균 {fmtHours(week)}</div>}
           {!compact && month != null && <div>30일 평균 {fmtHours(month)}</div>}
         </div>
       </div>
-      <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-slate-100" role="img" aria-label="수면 단계 비율">
-        <div className="bg-indigo-800" style={{ width: `${pct(last.deep)}%` }} />
-        <div className="bg-indigo-400" style={{ width: `${pct(last.rem)}%` }} />
-        <div className="bg-indigo-200" style={{ width: `${pct(last.light)}%` }} />
-      </div>
-      <div className="mt-1 flex gap-3 text-[11px] text-slate-600 tabular-nums">
-        <span>
-          <i className="mr-1 inline-block h-2 w-2 rounded-full bg-indigo-800" />
-          깊은 잠 {pct(last.deep)}%
-        </span>
-        <span>
-          <i className="mr-1 inline-block h-2 w-2 rounded-full bg-indigo-400" />
-          렘 {pct(last.rem)}%
-        </span>
-        <span>
-          <i className="mr-1 inline-block h-2 w-2 rounded-full bg-indigo-200" />
-          얕은 잠 {pct(last.light)}%
-        </span>
-      </div>
+      {staged && (
+        <>
+        <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-slate-100" role="img" aria-label="수면 단계 비율">
+          <div className="bg-indigo-800" style={{ width: `${pct(last.deep)}%` }} />
+          <div className="bg-indigo-400" style={{ width: `${pct(last.rem)}%` }} />
+          <div className="bg-indigo-200" style={{ width: `${pct(last.light)}%` }} />
+        </div>
+        <div className="mt-1 flex gap-3 text-[11px] text-slate-600 tabular-nums">
+          <span>
+            <i className="mr-1 inline-block h-2 w-2 rounded-full bg-indigo-800" />
+            깊은 잠 {pct(last.deep)}%
+          </span>
+          <span>
+            <i className="mr-1 inline-block h-2 w-2 rounded-full bg-indigo-400" />
+            렘 {pct(last.rem)}%
+          </span>
+          <span>
+            <i className="mr-1 inline-block h-2 w-2 rounded-full bg-indigo-200" />
+            얕은 잠 {pct(last.light)}%
+          </span>
+        </div>
+        </>
+      )}
       {!compact && (
         <div className="mt-3">
           <BarChart data={recent} height={150} axisLabel={(d, i) => (i % 7 === 0 || i === 29 ? md(d) : '')} format={(d) => `${md(d.label)} · ${d.value ? `${d.value}시간` : '기록 없음'}`} />
